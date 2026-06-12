@@ -1,6 +1,6 @@
 # ai-usagebar
 
-Waybar widget and tabbed TUI for AI plan usage across **Anthropic Claude**, **OpenAI Codex/ChatGPT**, **Z.AI (GLM)**, **OpenRouter**, **DeepSeek**, and **OpenCode Go**.
+Waybar widget, macOS menu bar app, and tabbed TUI for AI plan usage across **Anthropic Claude**, **OpenAI Codex/ChatGPT**, **Z.AI (GLM)**, **OpenRouter**, **DeepSeek**, and **OpenCode Go**.
 
 This started as a Rust port of [`claudebar`](https://github.com/mryll/claudebar) and stays drop-in compatible with it. It keeps the minimalist Pango-bordered tooltip, Omarchy theme auto-detection, and flock-protected OAuth refresh, then adds multiple vendors and a proper testable codebase instead of one long shell script.
 
@@ -9,6 +9,7 @@ This started as a Rust port of [`claudebar`](https://github.com/mryll/claudebar)
 ## Features
 
 - **Per-vendor Waybar modules** with the same JSON shape as claudebar.
+- **Native macOS menu bar app** (`ai-usagebar-macos`) using `NSStatusItem`; it reuses the same config, cache, OAuth, and vendor render path as the Waybar widget.
 - **Tabbed TUI** (`ai-usagebar-tui`) with Tab/h/l switching, per-tab refresh, and 60-second auto-refresh. Native ratatui widgets fill the available terminal width and keep the vendor tabs visually consistent.
 - **Scroll-to-cycle on the bar**: wire `on-scroll-up` / `on-scroll-down`, and one bar item cycles through your enabled vendors.
 - **Config-driven primary vendor**: set `[ui] primary` once; the widget shows that vendor by default and the TUI opens on its tab.
@@ -40,6 +41,17 @@ cargo binstall ai-usagebar               # download prebuilt binary (needs cargo
 ```
 
 `cargo binstall` fetches the same x86_64 / aarch64 Linux tarball the AUR `-bin` package uses. Both install `ai-usagebar` + `ai-usagebar-tui` to `~/.cargo/bin/`.
+
+### macOS Menu Bar
+
+`ai-usagebar-macos` is a native `NSStatusItem` frontend. It does not replace or modify the Waybar widget; it consumes the same config, cache, credential resolution, and vendor output path.
+
+```bash
+cargo install ai-usagebar
+ai-usagebar-macos --vendor anthropic
+```
+
+The menu bar title shows the same one-line status text as the widget, without Pango markup. Clicking the item opens a plain-text menu with the tooltip details and a Quit action. It refreshes automatically every 300 seconds.
 
 ### From source
 
@@ -385,6 +397,7 @@ If your module doesn't use `signal: 13`, the signal is a no-op and the bar will 
 - One Dark palette by default.
 - Auto-merges with the active Omarchy theme at `~/.config/omarchy/current/theme/colors.toml`.
 - Per-color overrides: `--color-low`, `--color-mid`, `--color-high`, `--color-critical` (claudebar-compatible).
+- The macOS menu bar app strips Pango markup to plain text; color classes remain available to future native UI work but are not rendered by the initial `NSStatusItem` menu.
 
 ## Changelog
 

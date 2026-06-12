@@ -15,6 +15,10 @@ Each release is also published at
   `lite.subscription.get` usage windows for rolling 5h, weekly, and monthly
   limits. Authentication uses `OPENCODE_AUTH_COOKIE` / `[opencode] auth_cookie`,
   or the macOS Chrome `opencode.ai` session cookie when available.
+- **Native macOS menu bar frontend** (`ai-usagebar-macos`): adds an
+  `NSStatusItem` app that reuses the existing widget fetch/cache/render path,
+  strips Pango markup to plain text for AppKit, refreshes periodically, and
+  leaves the Waybar and TUI binaries unchanged.
 
 ## [0.7.1] — 2026-06-08
 

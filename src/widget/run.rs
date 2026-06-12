@@ -80,10 +80,7 @@ async fn run_watch(cli: Cli, secs: u64) -> i32 {
 }
 
 async fn run_once(cli: &Cli, out: &mut impl Write) {
-    let output = match build_output(cli).await {
-        Ok(o) => o,
-        Err(e) => fallback(&e, cli),
-    };
+    let output = status_output(cli).await;
 
     if cli.output_json() {
         let _ = out.write_all(output.to_json_line().as_bytes());
@@ -91,6 +88,18 @@ async fn run_once(cli: &Cli, out: &mut impl Write) {
         let _ = print_pretty(out, &output);
     }
     let _ = out.flush();
+}
+
+/// Build one renderable widget snapshot without writing to stdout.
+///
+/// This preserves the Waybar always-exits-0 contract while allowing other
+/// frontends, such as the macOS menu bar app, to reuse the existing fetch/cache
+/// path instead of shelling out to the CLI.
+pub async fn status_output(cli: &Cli) -> WaybarOutput {
+    match build_output(cli).await {
+        Ok(o) => o,
+        Err(e) => fallback(&e, cli),
+    }
 }
 
 async fn build_output(cli: &Cli) -> Result<WaybarOutput> {
