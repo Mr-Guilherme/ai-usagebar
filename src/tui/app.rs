@@ -221,6 +221,31 @@ async fn build_outcome(
                     .await?;
             Ok(outcome.into())
         }
+        VendorId::Opencode => {
+            let workspace_id = crate::config::resolve_required_value(
+                "OpenCode",
+                &config.opencode.workspace_id_env,
+                config.opencode.workspace_id.as_deref(),
+                "workspace_id",
+            )?;
+            let auth_cookie = crate::opencode::auth::resolve_auth_cookie(
+                &config.opencode.auth_cookie_env,
+                config.opencode.auth_cookie.as_deref(),
+                config.opencode.chrome_profile.as_deref(),
+            )?;
+            let cache = crate::cache::Cache::for_vendor("opencode")?;
+            let endpoints = crate::opencode::fetch::Endpoints::default();
+            let outcome = crate::opencode::fetch_snapshot(
+                client,
+                &workspace_id,
+                &auth_cookie,
+                &cache,
+                &endpoints,
+                DEFAULT_TTL,
+            )
+            .await?;
+            Ok(outcome.into())
+        }
     }
 }
 

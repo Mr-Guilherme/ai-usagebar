@@ -9,7 +9,12 @@ Each release is also published at
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **OpenCode Go vendor** (`--vendor opencode`): reads the official console
+  `lite.subscription.get` usage windows for rolling 5h, weekly, and monthly
+  limits. Authentication uses `OPENCODE_AUTH_COOKIE` / `[opencode] auth_cookie`,
+  or the macOS Chrome `opencode.ai` session cookie when available.
 
 ## [0.7.1] — 2026-06-08
 

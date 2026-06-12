@@ -1,8 +1,8 @@
 # ai-usagebar
 
-Waybar widget and tabbed TUI for AI plan usage across **Anthropic Claude**, **OpenAI Codex/ChatGPT**, **Z.AI (GLM)**, **OpenRouter**, and **DeepSeek**.
+Waybar widget and tabbed TUI for AI plan usage across **Anthropic Claude**, **OpenAI Codex/ChatGPT**, **Z.AI (GLM)**, **OpenRouter**, **DeepSeek**, and **OpenCode Go**.
 
-This started as a Rust port of [`claudebar`](https://github.com/mryll/claudebar) and stays drop-in compatible with it. It keeps the minimalist Pango-bordered tooltip, Omarchy theme auto-detection, and flock-protected OAuth refresh, then adds three more vendors and a proper testable codebase instead of one long shell script.
+This started as a Rust port of [`claudebar`](https://github.com/mryll/claudebar) and stays drop-in compatible with it. It keeps the minimalist Pango-bordered tooltip, Omarchy theme auto-detection, and flock-protected OAuth refresh, then adds multiple vendors and a proper testable codebase instead of one long shell script.
 
 ![Waybar widget showing `cld 29% · 1h 12m` in the top-right, with the hover tooltip showing Claude Max 20x session/weekly/sonnet/extra-usage progress bars](screenshot.png)
 
@@ -67,7 +67,8 @@ Credentials are read from the Windows user profile rather than `$HOME`:
 `%USERPROFILE%\.codex\auth.json` (OpenAI Codex). Run the official `claude` /
 `codex` CLI once on Windows to populate them, exactly as on Linux/macOS.
 API-key vendors (Z.AI, OpenRouter, DeepSeek) work unchanged via environment
-variables or `config.toml`.
+variables or `config.toml`. OpenCode Go needs a workspace id and console
+session cookie; on macOS, ai-usagebar can read the Chrome cookie locally.
 
 ## Authentication
 
@@ -80,6 +81,7 @@ Each vendor authenticates a little differently. Anthropic and OpenAI use OAuth c
 | Z.AI | API key (`ZAI_API_KEY` env or `[zai] api_key` in config) | Set either. |
 | OpenRouter | API key (`OPENROUTER_API_KEY` env or `[openrouter] api_key` in config) | Set either. |
 | DeepSeek | API key (`DEEPSEEK_API_KEY` env or `[deepseek] api_key` in config) | Set either. Disabled by default — add `[deepseek] enabled = true` to config. |
+| OpenCode Go | Console session cookie + workspace id | Set `OPENCODE_WORKSPACE_ID`. For auth, set `OPENCODE_AUTH_COOKIE` or let macOS read Chrome's `opencode.ai` `auth` cookie. |
 
 ### Credential resolution order (for API-key vendors)
 
@@ -91,7 +93,7 @@ For each API-key vendor, ai-usagebar checks in this order:
 
 ### Security
 
-- If you put inline `api_key` values in config, `chmod 600 ~/.config/ai-usagebar/config.toml`. The default behavior reads only env vars, which is safer when your config might be world-readable.
+- If you put inline `api_key` or `auth_cookie` values in config, `chmod 600 ~/.config/ai-usagebar/config.toml`. The default behavior reads only env vars/local browser cookies, which is safer when your config might be world-readable.
 - Don't commit your config dir if you check it into dotfiles unless you've redacted `api_key` lines.
 - OAuth credential files (`~/.claude/.credentials.json`, `~/.codex/auth.json`) are managed by their respective CLIs and already chmod-protected.
 
@@ -101,13 +103,13 @@ On macOS, recent Claude Code builds don't write `~/.claude/.credentials.json` �
 
 ## Configuration
 
-`~/.config/ai-usagebar/config.toml` (optional — defaults enable Anthropic, OpenAI, Z.AI, and OpenRouter; DeepSeek is opt-in). Full example:
+`~/.config/ai-usagebar/config.toml` (optional — defaults enable Anthropic, OpenAI, Z.AI, OpenRouter, and OpenCode Go; DeepSeek is opt-in). Full example:
 
 ```toml
 [ui]
 # Which vendor the widget shows when --vendor is omitted, AND which tab
 # is selected when the TUI opens. Defaults to anthropic when not set.
-# primary = "anthropic"   # anthropic | openai | zai | openrouter | deepseek
+# primary = "anthropic"   # anthropic | openai | zai | openrouter | deepseek | opencode
 
 [anthropic]
 enabled = true
@@ -132,6 +134,14 @@ api_key_env = "OPENROUTER_API_KEY"
 enabled = true             # disabled by default; enable once you add an API key
 api_key_env = "DEEPSEEK_API_KEY"
 # api_key = "sk-..."       # used if DEEPSEEK_API_KEY is unset; chmod 600 the file!
+
+[opencode]
+enabled = true
+workspace_id_env = "OPENCODE_WORKSPACE_ID"
+# workspace_id = "wrk_..." # from https://opencode.ai/workspace/<workspace_id>/go
+auth_cookie_env = "OPENCODE_AUTH_COOKIE"
+# auth_cookie = "..."      # not recommended; chmod 600 the file if you use it
+# chrome_profile = "Default" # macOS only; defaults to trying common Chrome profiles
 ```
 
 ## Quick start
@@ -143,6 +153,7 @@ ai-usagebar --vendor openai
 ai-usagebar --vendor zai
 ai-usagebar --vendor openrouter
 ai-usagebar --vendor deepseek
+OPENCODE_WORKSPACE_ID=wrk_... ai-usagebar --vendor opencode
 
 # Force Waybar JSON (e.g. piping into jq).
 ai-usagebar --json
@@ -208,7 +219,7 @@ If your Waybar theme puts a tray expander immediately after `custom/aibar`, such
 If you'd rather see them all at once:
 
 ```jsonc
-"modules-right": ["custom/claude", "custom/openai", "custom/openrouter", "custom/zai", "custom/deepseek"],
+"modules-right": ["custom/claude", "custom/openai", "custom/openrouter", "custom/zai", "custom/deepseek", "custom/opencode"],
 
 "custom/claude": {
     "exec": "ai-usagebar --vendor anthropic --icon '󰚩'",
@@ -239,6 +250,12 @@ If you'd rather see them all at once:
     "exec": "ai-usagebar --vendor deepseek --icon '󰧑'",
     "return-type": "json",
     "interval": 600,
+    "tooltip": true
+},
+"custom/opencode": {
+    "exec": "ai-usagebar --vendor opencode --icon '󰚩'",
+    "return-type": "json",
+    "interval": 300,
     "tooltip": true
 }
 ```
@@ -272,10 +289,11 @@ Then `hyprctl reload` (no logout needed).
 | **OpenAI** | `chatgpt.com/backend-api/wham/usage` (undocumented; used by official `codex` CLI) | Codex 5h, Codex weekly, Code-review weekly, Credits |
 | **Z.AI** | `api.z.ai/api/monitor/usage/quota/limit` (undocumented) | Session 5h, Weekly 7d, MCP tools monthly |
 | **OpenRouter** | `openrouter.ai/api/v1/{credits,key}` (documented) | Balance, today/week/month spend, free vs paid tier |
+| **OpenCode Go** | `opencode.ai/_server` / `lite.subscription.get` (official console function) | Rolling 5h, weekly, monthly |
 
 ### Endpoint stability
 
-Three of the four endpoints are undocumented. The Anthropic and OpenAI endpoints are used by their official CLIs (`claude` and `codex`), so removing them would break those tools too. That makes them less shaky than scraped web endpoints. Z.AI's monitor endpoint is reverse-engineered from a third-party plugin; treat it as the most fragile one.
+Several endpoints are undocumented. The Anthropic and OpenAI endpoints are used by their official CLIs (`claude` and `codex`), so removing them would break those tools too. OpenCode Go uses the official console server function rendered by `opencode.ai/workspace/<id>/go`. Z.AI's monitor endpoint is reverse-engineered from a third-party plugin; treat it as the most fragile one.
 
 When an endpoint drifts, **run `make smoke`**. The live API tests check the exact fields this project depends on and produce a precise failure pointing at what changed. Paste the failure back into Claude Code and the affected `types.rs` can usually be updated mechanically.
 
@@ -307,6 +325,10 @@ When an endpoint drifts, **run `make smoke`**. The live API tests check the exac
 ### DeepSeek
 
 `{ds_balance}`, `{ds_granted}`, `{ds_topped_up}`, `{ds_available}` — credit balance from `/user/balance`. USD is preferred when both currencies are present; falls back to CNY otherwise.
+
+### OpenCode Go
+
+`{opencode_plan}`, `{opencode_session_pct}`, `{opencode_session_reset}`, `{opencode_weekly_pct}`, `{opencode_weekly_reset}`, `{opencode_monthly_pct}`, `{opencode_monthly_reset}`, `{opencode_use_balance}`
 
 ## Local development
 

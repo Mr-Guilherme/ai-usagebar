@@ -8,7 +8,7 @@
 [ui]
 # Which vendor the widget shows when `--vendor` is omitted, AND which tab
 # is selected when the TUI opens. Comment out to default to Anthropic.
-# Valid: anthropic | openai | zai | openrouter | deepseek
+# Valid: anthropic | openai | zai | openrouter | deepseek | opencode
 # primary = "anthropic"
 
 [anthropic]
@@ -44,3 +44,13 @@ api_key_env = "OPENROUTER_API_KEY"
 enabled = false
 api_key_env = "DEEPSEEK_API_KEY"  # checked first; if set + non-empty, used
 # api_key = "sk-..."              # fallback; chmod 600 the file if you use it
+
+[opencode]
+enabled = true
+# Required. Find it in https://opencode.ai/workspace/<workspace_id>/go.
+workspace_id_env = "OPENCODE_WORKSPACE_ID"
+# workspace_id = "wrk_..."
+# Cookie resolution order: OPENCODE_AUTH_COOKIE → inline auth_cookie → macOS Chrome cookie.
+auth_cookie_env = "OPENCODE_AUTH_COOKIE"
+# auth_cookie = "..."             # not recommended; chmod 600 if you use it
+# chrome_profile = "Default"      # macOS only; defaults to trying common Chrome profiles

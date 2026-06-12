@@ -82,6 +82,7 @@ pub fn sections_for(tab: &TabState, now: DateTime<Utc>, pace_tolerance: u32) -> 
                 VendorSnapshot::Zai(s) => zai_sections(s, now),
                 VendorSnapshot::Openrouter(s) => openrouter_sections(s),
                 VendorSnapshot::Deepseek(s) => deepseek_sections(s),
+                VendorSnapshot::Opencode(s) => opencode_sections(s, now),
             };
             // Inject the (already-absolute) fetched-at instant into the title
             // row, right-aligned. Pre-snapshotted in app::refresh_one so it
@@ -270,6 +271,22 @@ fn deepseek_sections(s: &crate::usage::DeepseekSnapshot) -> Vec<Section> {
     v.push(Section::Block {
         label: "API".into(),
         body: vec![avail.into()],
+    });
+    v
+}
+
+fn opencode_sections(s: &crate::usage::OpenCodeSnapshot, now: DateTime<Utc>) -> Vec<Section> {
+    let mut v = vec![Section::Title {
+        left: s.plan.clone(),
+        right: None,
+    }];
+    push_window(&mut v, "Rolling (5h)", &s.rolling, now, 5, false);
+    push_window(&mut v, "Weekly", &s.weekly, now, 5, false);
+    push_window(&mut v, "Monthly", &s.monthly, now, 5, false);
+    v.push(Section::Spacer);
+    v.push(Section::Text {
+        label: "Balance fallback".into(),
+        value: if s.use_balance { "on" } else { "off" }.into(),
     });
     v
 }

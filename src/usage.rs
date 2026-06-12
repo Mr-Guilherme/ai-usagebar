@@ -105,6 +105,38 @@ impl Default for DeepseekSnapshot {
     }
 }
 
+/// OpenCode Go — official console usage windows from `lite.subscription.get`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenCodeSnapshot {
+    pub plan: String,
+    pub mine: bool,
+    pub use_balance: bool,
+    pub rolling: UsageWindow,
+    pub weekly: UsageWindow,
+    pub monthly: UsageWindow,
+}
+
+impl OpenCodeSnapshot {
+    pub fn empty() -> Self {
+        Self {
+            plan: "OpenCode Go".into(),
+            mine: false,
+            use_balance: false,
+            rolling: empty_window(chrono::Duration::hours(5)),
+            weekly: empty_window(chrono::Duration::days(7)),
+            monthly: empty_window(chrono::Duration::days(30)),
+        }
+    }
+}
+
+fn empty_window(window_duration: chrono::Duration) -> UsageWindow {
+    UsageWindow {
+        utilization_pct: 0,
+        resets_at: None,
+        window_duration,
+    }
+}
+
 /// Discriminated union of vendor-specific snapshots. The widget and TUI match
 /// on this to pick a renderer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +146,7 @@ pub enum VendorSnapshot {
     Zai(ZaiSnapshot),
     Openrouter(OpenRouterSnapshot),
     Deepseek(DeepseekSnapshot),
+    Opencode(OpenCodeSnapshot),
 }
 
 /// OpenAI Codex OAuth — mirrors Anthropic's two-window + extras pattern.

@@ -405,7 +405,7 @@ pub fn render(f: &mut Frame, area: Rect, state: &SettingsState, theme: &Theme) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1), // [0] primary label
-            Constraint::Length(2), // [1] primary radio row
+            Constraint::Length(3), // [1] primary radio rows
             Constraint::Length(1), // [2] spacer
             Constraint::Length(1), // [3] zai label
             Constraint::Length(2), // [4] zai input
@@ -537,9 +537,9 @@ fn label(text: &str, focused: bool, theme: &BubbleTheme) -> Line<'static> {
     ])
 }
 
-fn render_radio(selected: &VendorId, theme: &BubbleTheme) -> Line<'static> {
-    let mut spans = vec![theme.muted("    ")];
-    for v in VendorId::all() {
+fn render_radio(selected: &VendorId, theme: &BubbleTheme) -> Vec<Line<'static>> {
+    let mut rows = vec![vec![theme.muted("    ")], vec![theme.muted("    ")]];
+    for (idx, v) in VendorId::all().iter().enumerate() {
         let is_sel = v == selected;
         let glyph = if is_sel {
             theme.symbols.selected
@@ -547,12 +547,13 @@ fn render_radio(selected: &VendorId, theme: &BubbleTheme) -> Line<'static> {
             theme.symbols.bullet
         };
         let style = if is_sel { theme.selected } else { theme.muted };
-        spans.push(Span::styled(
+        let row = if idx < 3 { 0 } else { 1 };
+        rows[row].push(Span::styled(
             format!("{glyph} {}  ", vendor_label(*v)),
             style,
         ));
     }
-    Line::from(spans)
+    rows.into_iter().map(Line::from).collect()
 }
 
 fn vendor_label(v: VendorId) -> &'static str {
@@ -562,6 +563,7 @@ fn vendor_label(v: VendorId) -> &'static str {
         VendorId::Zai => "Z.AI",
         VendorId::Openrouter => "OpenRouter",
         VendorId::Deepseek => "DeepSeek",
+        VendorId::Opencode => "OpenCode Go",
     }
 }
 
@@ -829,6 +831,17 @@ api_key_env = "OPENROUTER_API_KEY"
         assert_eq!(s.primary, VendorId::Zai);
         handle_key(&mut s, KeyCode::Left, KeyModifiers::NONE);
         assert_eq!(s.primary, VendorId::Openai);
+    }
+
+    #[test]
+    fn primary_vendor_radio_renders_opencode() {
+        let theme = bubble_theme(&Theme::default());
+        let rows = render_radio(&VendorId::Opencode, &theme);
+        let text = rows
+            .into_iter()
+            .flat_map(|line| line.spans.into_iter().map(|span| span.content.to_string()))
+            .collect::<String>();
+        assert!(text.contains("OpenCode Go"));
     }
 
     #[test]

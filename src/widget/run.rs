@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::deepseek;
 use crate::error::{AppError, Result};
 use crate::openai;
+use crate::opencode;
 use crate::openrouter;
 use crate::theme::Theme;
 use crate::vendor::{HTTP_CLIENT_TIMEOUT, RenderOpts, VendorOutcome};
@@ -108,7 +109,51 @@ async fn build_output(cli: &Cli) -> Result<WaybarOutput> {
         Vendor::Openai => openai_output(cli, &config).await,
         Vendor::Zai => zai_output(cli, &config).await,
         Vendor::Deepseek => deepseek_output(cli, &config).await,
+        Vendor::Opencode => opencode_output(cli, &config).await,
     }
+}
+
+async fn opencode_output(cli: &Cli, config: &Config) -> Result<WaybarOutput> {
+    let workspace_id = crate::config::resolve_required_value(
+        "OpenCode",
+        &config.opencode.workspace_id_env,
+        config.opencode.workspace_id.as_deref(),
+        "workspace_id",
+    )?;
+    let auth_cookie = opencode::auth::resolve_auth_cookie(
+        &config.opencode.auth_cookie_env,
+        config.opencode.auth_cookie.as_deref(),
+        config.opencode.chrome_profile.as_deref(),
+    )?;
+    let client = http_client()?;
+    let cache = vendor_cache(cli, "opencode")?;
+    let endpoints = opencode::fetch::Endpoints::default();
+    let outcome = match opencode::fetch_snapshot(
+        &client,
+        &workspace_id,
+        &auth_cookie,
+        &cache,
+        &endpoints,
+        DEFAULT_TTL,
+    )
+    .await
+    {
+        Ok(o) => o,
+        Err(e) if e.is_transient() => return Ok(WaybarOutput::loading(cli.icon.as_deref())),
+        Err(e) => return Err(e),
+    };
+
+    let theme = theme_from_cli(cli);
+    let snap = outcome.snapshot.clone();
+    let vendor_outcome: VendorOutcome = outcome.into();
+    let opts = RenderOpts::from_cli(cli);
+    Ok(opencode::vendor::render(
+        &vendor_outcome,
+        &snap,
+        &theme,
+        &opts,
+        chrono::Utc::now(),
+    ))
 }
 
 async fn openai_output(cli: &Cli, config: &Config) -> Result<WaybarOutput> {

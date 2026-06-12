@@ -6,6 +6,7 @@
 //! [openai]    enabled = true   # Codex OAuth from ~/.codex/auth.json
 //! [zai]       enabled = true
 //! [openrouter] enabled = true
+//! [opencode] enabled = true
 //! ```
 //!
 //! Every field is optional with sensible defaults — missing config file is
@@ -28,6 +29,7 @@ pub struct Config {
     pub zai: ZaiConfig,
     pub openrouter: OpenRouterConfig,
     pub deepseek: DeepseekConfig,
+    pub opencode: OpenCodeConfig,
 }
 
 /// UI / dispatch preferences. Currently just `primary` — which vendor the
@@ -127,6 +129,31 @@ pub struct DeepseekConfig {
     pub api_key: Option<String>,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct OpenCodeConfig {
+    pub enabled: bool,
+    pub workspace_id_env: String,
+    pub workspace_id: Option<String>,
+    pub auth_cookie_env: String,
+    pub auth_cookie: Option<String>,
+    /// macOS Chrome profile name used when no auth cookie is configured.
+    pub chrome_profile: Option<String>,
+}
+
+impl Default for OpenCodeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            workspace_id_env: "OPENCODE_WORKSPACE_ID".to_string(),
+            workspace_id: None,
+            auth_cookie_env: "OPENCODE_AUTH_COOKIE".to_string(),
+            auth_cookie: None,
+            chrome_profile: None,
+        }
+    }
+}
+
 impl Default for DeepseekConfig {
     fn default() -> Self {
         Self {
@@ -163,6 +190,30 @@ pub fn resolve_api_key(
     )))
 }
 
+pub fn resolve_required_value(
+    label: &str,
+    env_var_name: &str,
+    inline: Option<&str>,
+    field_name: &str,
+) -> crate::error::Result<String> {
+    if !env_var_name.is_empty()
+        && let Ok(v) = std::env::var(env_var_name)
+        && !v.is_empty()
+    {
+        return Ok(v);
+    }
+    if let Some(v) = inline
+        && !v.is_empty()
+    {
+        return Ok(v.to_string());
+    }
+    Err(crate::error::AppError::Credentials(format!(
+        "{label}: missing {field_name}. Either export {env_var_name} or set `{field_name}` under [{}] in {}.",
+        label.to_lowercase(),
+        config_path_hint()
+    )))
+}
+
 impl Config {
     /// Load from `~/.config/ai-usagebar/config.toml`. Returns defaults if the
     /// file doesn't exist; errors only on actual parse failures.
@@ -188,6 +239,7 @@ impl Config {
             VendorId::Zai => self.zai.enabled,
             VendorId::Openrouter => self.openrouter.enabled,
             VendorId::Deepseek => self.deepseek.enabled,
+            VendorId::Opencode => self.opencode.enabled,
         }
     }
 
@@ -235,9 +287,10 @@ mod tests {
         assert!(c.is_enabled(VendorId::Openai));
         assert!(c.is_enabled(VendorId::Zai));
         assert!(c.is_enabled(VendorId::Openrouter));
+        assert!(c.is_enabled(VendorId::Opencode));
         // DeepSeek requires an explicit API key, so it defaults to disabled.
         assert!(!c.is_enabled(VendorId::Deepseek));
-        assert_eq!(c.enabled_vendors().len(), 4);
+        assert_eq!(c.enabled_vendors().len(), 5);
     }
 
     #[test]
@@ -265,6 +318,10 @@ mod tests {
 
             [openrouter]
             enabled = false
+
+            [opencode]
+            workspace_id_env = "MY_OPENCODE_WORKSPACE"
+            chrome_profile = "Profile 1"
             "#,
         );
         let c = Config::load_from(f.path()).unwrap();
@@ -275,6 +332,8 @@ mod tests {
         assert_eq!(c.openai.admin_key_env, "MY_ADMIN_KEY");
         assert_eq!(c.zai.api_key_env, "MY_ZAI");
         assert_eq!(c.zai.plan_tier.as_deref(), Some("pro"));
+        assert_eq!(c.opencode.workspace_id_env, "MY_OPENCODE_WORKSPACE");
+        assert_eq!(c.opencode.chrome_profile.as_deref(), Some("Profile 1"));
     }
 
     #[test]
@@ -394,6 +453,7 @@ enabled = false
                 VendorId::Openai,
                 VendorId::Zai,
                 VendorId::Openrouter,
+                VendorId::Opencode,
             ]
         );
     }
